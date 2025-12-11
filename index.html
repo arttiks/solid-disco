@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DVD Video with Soundtrack</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            background-color: #000000;
+            height: 100vh;
+            overflow: hidden;
+            font-family: 'Courier New', monospace;
+            position: relative;
+            opacity: 0;
+            transition: opacity 1s ease;
+        }
+        
+        body.loaded {
+            opacity: 1;
+        }
+        
+        #preloader {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: #000000;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            color: #ff00ff;
+            font-size: 20px;
+            transition: opacity 0.5s ease;
+        }
+        
+        .loader {
+            width: 50px;
+            height: 50px;
+            border: 3px solid #ff00ff;
+            border-radius: 50%;
+            border-top-color: transparent;
+            animation: spin 1s linear infinite;
+            margin-bottom: 20px;
+        }
+        
+        @keyframes spin {
+            100% { transform: rotate(360deg); }
+        }
+        
+        #clickScreen {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: #000000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            cursor: pointer;
+            opacity: 0;
+            transition: opacity 0.5s ease;
+        }
+        
+        #clickScreen.visible {
+            opacity: 1;
+        }
+        
+        .typewriter-text {
+            color: #ffffff;
+            font-size: 48px;
+            text-transform: uppercase;
+            letter-spacing: 4px;
+            border-right: 3px solid #ffffff;
+            white-space: nowrap;
+            overflow: hidden;
+            animation: blink 0.7s infinite;
+        }
+        
+        @keyframes blink {
+            0%, 100% { border-color: #ffffff; }
+            50% { border-color: transparent; }
+        }
+        
+        .video-container { 
+            display: none;
+            width: 100%;
+            height: 100%;
+            position: relative;
+        }
+        
+        #flyingVideo {
+            position: absolute;
+            width: 700px;
+            height: 400px;
+            border: 4px solid #ffffff;
+            box-shadow: 0 0 30px rgba(255, 255, 255, 0.5);
+            transition: all 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            overflow: hidden;
+            pointer-events: none;
+            z-index: 25;
+            opacity: 0;
+            transform: scale(0.85) rotate(5deg);
+        }
+        
+        .video-visible {
+            opacity: 1 !important;
+            transform: scale(1) rotate(0deg) !important;
+            box-shadow: 0 0 70px rgba(255, 0, 255, 0.9) !important;
+            border-color: #ff00ff !important;
+        }
+        
+        .video-hidden {
+            opacity: 0 !important;
+            transform: scale(0.9) !important;
+            transition: all 1s ease !important;
+        }
+        
+        #videoPlayer {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            pointer-events: none !important;
+        }
+        
+        .symbol {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 20;
+            font-size: 200px;
+            font-weight: bold;
+            text-shadow: 0 0 20px #ff00ff;
+            transition: all 0.3s ease;
+        }
+        
+        .plus {
+            color: #ff00ff;
+            -webkit-text-stroke: 4px #ffffff;
+            text-stroke: 4px #ffffff;
+        }
+        
+        .minus {
+            color: #ff00ff;
+            -webkit-text-stroke: 4px #ffffff;
+            text-stroke: 4px #ffffff;
+        }
+        
+        .background-symbol {
+            position: absolute;
+            font-size: 80px;
+            font-weight: bold;
+            color: #ff00ff;
+            -webkit-text-stroke: 2px #ffffff;
+            text-stroke: 2px #ffffff;
+            opacity: 0.3;
+            animation: floatSymbol 20s linear infinite;
+            z-index: 10;
+        }
+        
+        @keyframes floatSymbol {
+            0% {
+                transform: translateY(100vh) rotate(0deg);
+                opacity: 0.1;
+            }
+            50% {
+                opacity: 0.3;
+            }
+            100% {
+                transform: translateY(-100px) rotate(360deg);
+                opacity: 0.1;
+            }
+        }
+        
+        .flash-effect {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 30;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+        
+        .video-protector {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 40;
+            pointer-events: all;
+            cursor: default;
+        }
+    </style>
+</head>
+<body>
+    <!-- Прелоадер -->
+    <div id="preloader">
+        <div class="loader"></div>
+        <div>Загрузка медиафайлов...</div>
+    </div>
+    
+    <div id="clickScreen">
+        <div class="typewriter-text" id="typewriterText"></div>
+    </div>
+    
+    <div class="video-container" id="videoContainer">
+        <div id="flashOverlay" class="flash-effect"></div>
+        <div class="video-protector" id="videoProtector"></div>
+        
+        <!-- Аудио БЕЗ loop! -->
+        <audio id="backgroundMusic">
+            <source src="https://files.catbox.moe/iu8ir9.mp3" type="audio/mpeg">
+        </audio>
+        
+        <div id="centerSymbol" class="symbol plus">+</div>
+        
+        <div id="flyingVideo">
+            <video id="videoPlayer" muted playsinline>
+                <source src="https://files.catbox.moe/3g8oz0.mp4" type="video/mp4">
+            </video>
+        </div>
+    </div>
+
+    <script>
+        // Предзагрузка всех медиафайлов
+        class MediaPreloader {
+            constructor() {
+                this.audioLoaded = false;
+                this.videoLoaded = false;
+                this.allLoaded = false;
+                this.preloader = document.getElementById('preloader');
+                this.clickScreen = document.getElementById('clickScreen');
+                this.body = document.body;
+            }
+            
+            preloadMedia() {
+                const audio = new Audio();
+                const video = document.createElement('video');
+                
+                audio.src = 'https://files.catbox.moe/iu8ir9.mp3';
+                video.src = 'https://files.catbox.moe/3g8oz0.mp4';
+                
+                // Загрузка аудио
+                audio.addEventListener('canplaythrough', () => {
+                    console.log('✅ Аудио загружено');
+                    this.audioLoaded = true;
+                    this.checkAllLoaded();
+                });
+                
+                audio.addEventListener('error', (e) => {
+                    console.error('❌ Ошибка загрузки аудио:', e);
+                    this.audioLoaded = true;
+                    this.checkAllLoaded();
+                });
+                
+                // Загрузка видео
+                video.addEventListener('canplaythrough', () => {
+                    console.log('✅ Видео загружено');
+                    this.videoLoaded = true;
+                    this.checkAllLoaded();
+                });
+                
+                video.addEventListener('error', (e) => {
+                    console.error('❌ Ошибка загрузки видео:', e);
+                    this.videoLoaded = true;
+                    this.checkAllLoaded();
+                });
+                
+                // Начинаем загрузку
+                audio.load();
+                video.load();
+                
+                // Таймаут на случай если загрузка зависнет
+                setTimeout(() => {
+                    console.log('⏱️  Таймаут загрузки');
+                    this.audioLoaded = true;
+                    this.videoLoaded = true;
+                    this.checkAllLoaded();
+                }, 10000);
+            }
+            
+            checkAllLoaded() {
+                if (this.audioLoaded && this.videoLoaded && !this.allLoaded) {
+                    this.allLoaded = true;
+                    console.log('🎉 Все файлы загружены!');
+                    this.showStartScreen();
+                }
+            }
+            
+            showStartScreen() {
+                // Скрываем прелоадер
+                this.preloader.style.opacity = '0';
+                setTimeout(() => {
+                    this.preloader.style.display = 'none';
+                }, 500);
+                
+                // Показываем тело
+                this.body.classList.add('loaded');
+                
+                // Показываем кнопку запуска
+                setTimeout(() => {
+                    this.clickScreen.classList.add('visible');
+                }, 300);
+            }
+        }
+        
+        // Основной плеер
+        class DVDPlayer {
+            constructor() {
+                this.videoContainer = document.getElementById('flyingVideo');
+                this.videoElement = document.getElementById('videoPlayer');
+                this.audioElement = document.getElementById('backgroundMusic');
+                this.flashOverlay = document.getElementById('flashOverlay');
+                this.videoProtector = document.getElementById('videoProtector');
+                this.centerSymbol = document.getElementById('centerSymbol');
+                
+                this.posX = Math.random() * (window.innerWidth - 700);
+                this.posY = Math.random() * (window.innerHeight - 400);
+                this.velX = (Math.random() > 0.5 ? 1 : -1) * 3;
+                this.velY = (Math.random() > 0.5 ? 1 : -1) * 3;
+                
+                this.animationId = null;
+                this.isWhiteBorder = true;
+                this.videoStartTime = 4; // Видео на 4 секунде звука
+                this.flashDuration = 800;
+                this.videoLoopCount = 0;
+                this.maxVideoLoops = 2;
+                this.continuousFlashInterval = null;
+                this.videoEnded = false;
+                this.audioDuration = 109; // Длительность аудио 1:49 = 109 секунд
+                this.videoDuration = 0;
+                this.videoPlayCount = 0;
+            }
+            
+            init() {
+                this.startAnimation();
+                this.setupAudio();
+                this.createBackgroundSymbols();
+            }
+            
+            setupAudio() {
+                this.audioElement.volume = 1.0;
+                this.audioElement.loop = false; // НЕ ставим loop!
+                
+                // Получаем длительность видео
+                this.videoElement.addEventListener('loadedmetadata', () => {
+                    this.videoDuration = this.videoElement.duration;
+                    console.log(`📹 Длительность видео: ${this.videoDuration.toFixed(2)} сек`);
+                });
+                
+                // Запускаем аудио
+                this.audioElement.play().catch(e => {
+                    console.log("Автовоспроизведение аудио заблокировано:", e);
+                });
+                
+                // Запускаем видео на 4 секунде звука
+                setTimeout(() => {
+                    this.showVideoAndFlash();
+                }, this.videoStartTime * 1000);
+                
+                // Следим за окончанием аудио
+                this.audioElement.addEventListener('ended', () => {
+                    console.log('🔇 Аудио завершено');
+                });
+            }
+            
+            showVideoAndFlash() {
+                // Вспышка
+                this.triggerFlash();
+                
+                // Показываем видео
+                this.videoContainer.classList.add('video-visible');
+                
+                // Настраиваем видео на 2 цикла БЕЗ loop
+                this.videoElement.loop = false;
+                this.videoElement.play().catch(e => {
+                    console.log("Автовоспроизведение видео заблокировано:", e);
+                });
+                
+                // Следим за окончанием видео
+                this.videoElement.addEventListener('ended', () => {
+                    this.videoPlayCount++;
+                    console.log(`🎬 Видео завершено (${this.videoPlayCount}/${this.maxVideoLoops})`);
+                    
+                    if (this.videoPlayCount < this.maxVideoLoops) {
+                        // Перезапускаем видео
+                        setTimeout(() => {
+                            this.videoElement.currentTime = 0;
+                            this.videoElement.play();
+                            console.log('🔄 Перезапуск видео...');
+                        }, 300);
+                    } else {
+                        // Видео закончило 2 цикла
+                        setTimeout(() => {
+                            this.hideVideoAndStartContinuousFlashes();
+                        }, 500);
+                    }
+                });
+                
+                // Эффект для символа
+                this.centerSymbol.style.transform = 'translate(-50%, -50%) scale(1.6)';
+                this.centerSymbol.style.textShadow = '0 0 50px #ff00ff, 0 0 30px #ffffff';
+                setTimeout(() => {
+                    this.centerSymbol.style.transform = 'translate(-50%, -50%) scale(1.2)';
+                    this.centerSymbol.style.textShadow = '0 0 20px #ff00ff';
+                }, 400);
+            }
+            
+            hideVideoAndStartContinuousFlashes() {
+                console.log('🎬 Видео завершено 2 раза. Скрываем плеер...');
+                
+                // Скрываем видео
+                this.videoContainer.classList.remove('video-visible');
+                this.videoContainer.classList.add('video-hidden');
+                
+                // Скрываем символ
+                this.centerSymbol.style.opacity = '0';
+                
+                // Останавливаем движение видео
+                if (this.animationId) {
+                    cancelAnimationFrame(this.animationId);
+                    this.animationId = null;
+                }
+                
+                // Запускаем постоянные вспышки каждую секунду
+                this.startContinuousFlashes();
+            }
+            
+            startContinuousFlashes() {
+                console.log('⚡ Запуск постоянных вспышек каждую секунду...');
+                
+                // Первая вспышка сразу
+                this.triggerFlash();
+                
+                // Продолжаем вспышки каждую секунду
+                this.continuousFlashInterval = setInterval(() => {
+                    this.triggerFlash();
+                }, 1000);
+            }
+            
+            createBackgroundSymbols() {
+                const symbols = ['+', '-'];
+                const container = document.getElementById('videoContainer');
+                
+                for (let i = 0; i < 15; i++) {
+                    const symbol = document.createElement('div');
+                    symbol.className = 'background-symbol';
+                    symbol.textContent = symbols[Math.floor(Math.random() * symbols.length)];
+                    symbol.style.left = Math.random() * 100 + 'vw';
+                    symbol.style.animationDelay = Math.random() * 20 + 's';
+                    symbol.style.fontSize = (40 + Math.random() * 80) + 'px';
+                    symbol.style.opacity = 0.1 + Math.random() * 0.2;
+                    
+                    container.appendChild(symbol);
+                }
+            }
+            
+            triggerFlash() {
+                this.flashOverlay.style.backgroundColor = '#ff00ff';
+                this.flashOverlay.style.opacity = '0.7';
+                
+                setTimeout(() => {
+                    this.flashOverlay.style.opacity = '0.85';
+                }, 50);
+                
+                setTimeout(() => {
+                    this.flashOverlay.style.opacity = '0';
+                }, this.flashDuration);
+            }
+            
+            startAnimation() {
+                const animate = () => {
+                    this.moveVideo();
+                    this.animationId = requestAnimationFrame(animate);
+                };
+                this.animationId = requestAnimationFrame(animate);
+            }
+            
+            stopAnimation() {
+                if (this.animationId) {
+                    cancelAnimationFrame(this.animationId);
+                }
+                if (this.continuousFlashInterval) {
+                    clearInterval(this.continuousFlashInterval);
+                }
+            }
+            
+            moveVideo() {
+                const screenWidth = window.innerWidth;
+                const screenHeight = window.innerHeight;
+                const videoWidth = this.videoContainer.offsetWidth;
+                const videoHeight = this.videoContainer.offsetHeight;
+                
+                this.posX += this.velX;
+                this.posY += this.velY;
+                
+                let bounced = false;
+                if (this.posX <= 0) {
+                    this.velX = Math.abs(this.velX);
+                    this.posX = 0;
+                    bounced = true;
+                } else if (this.posX + videoWidth >= screenWidth) {
+                    this.velX = -Math.abs(this.velX);
+                    this.posX = screenWidth - videoWidth;
+                    bounced = true;
+                }
+                
+                if (this.posY <= 0) {
+                    this.velY = Math.abs(this.velY);
+                    this.posY = 0;
+                    bounced = true;
+                } else if (this.posY + videoHeight >= screenHeight) {
+                    this.velY = -Math.abs(this.velY);
+                    this.posY = screenHeight - videoHeight;
+                    bounced = true;
+                }
+                
+                if (bounced) {
+                    this.changeBorderColor();
+                    this.toggleSymbol();
+                }
+                
+                this.videoContainer.style.left = this.posX + 'px';
+                this.videoContainer.style.top = this.posY + 'px';
+            }
+            
+            toggleSymbol() {
+                const symbols = ['+', '-'];
+                const randomSymbol = symbols[Math.floor(Math.random() * symbols.length)];
+                this.centerSymbol.textContent = randomSymbol;
+                this.centerSymbol.className = 'symbol ' + (randomSymbol === '+' ? 'plus' : 'minus');
+                
+                this.centerSymbol.style.transform = 'translate(-50%, -50%) scale(1.3)';
+                setTimeout(() => {
+                    this.centerSymbol.style.transform = 'translate(-50%, -50%) scale(1)';
+                }, 200);
+                
+                this.isWhiteBorder = !this.isWhiteBorder;
+                this.videoContainer.style.borderColor = this.isWhiteBorder ? '#ffffff' : '#ff00ff';
+            }
+            
+            changeBorderColor() {
+                const shadowColor = this.isWhiteBorder ? '255, 255, 255' : '255, 0, 255';
+                this.videoContainer.style.boxShadow = `0 0 50px rgba(${shadowColor}, 0.7)`;
+                setTimeout(() => {
+                    this.videoContainer.style.boxShadow = '0 0 30px rgba(255, 255, 255, 0.5)';
+                }, 200);
+            }
+        }
+
+        // Инициализация
+        let dvdPlayer;
+        const preloader = new MediaPreloader();
+
+        function startVideo() {
+            console.log('🎵 Запуск синхронизированного видео и звука...');
+            
+            document.getElementById('clickScreen').classList.remove('visible');
+            setTimeout(() => {
+                document.getElementById('clickScreen').style.display = 'none';
+                document.getElementById('videoContainer').style.display = 'block';
+                
+                dvdPlayer = new DVDPlayer();
+                dvdPlayer.init();
+            }, 300);
+        }
+
+        // Typewriter эффект
+        const clickText = "CLICK HERE";
+        let clickCharIndex = 0;
+        let isDeleting = false;
+        let clickTimeout;
+        
+        function typeClickText() {
+            const currentText = clickText.substring(0, clickCharIndex);
+            document.getElementById('typewriterText').textContent = currentText;
+            
+            if (!isDeleting && clickCharIndex < clickText.length) {
+                clickCharIndex++;
+                clickTimeout = setTimeout(typeClickText, 100);
+            } else if (!isDeleting && clickCharIndex === clickText.length) {
+                clickTimeout = setTimeout(() => {
+                    isDeleting = true;
+                    typeClickText();
+                }, 2000);
+            } else if (isDeleting && clickCharIndex > 0) {
+                clickCharIndex--;
+                clickTimeout = setTimeout(typeClickText, 50);
+            } else {
+                isDeleting = false;
+                clickTimeout = setTimeout(typeClickText, 500);
+            }
+        }
+        
+        // Запуск при загрузке
+        document.addEventListener('DOMContentLoaded', () => {
+            typeClickText();
+            preloader.preloadMedia();
+        });
+        
+        document.getElementById('clickScreen').addEventListener('click', startVideo);
+
+        window.addEventListener('resize', () => {
+            if (dvdPlayer) {
+                dvdPlayer.posX = Math.max(0, Math.min(dvdPlayer.posX, window.innerWidth - 700));
+                dvdPlayer.posY = Math.max(0, Math.min(dvdPlayer.posY, window.innerHeight - 400));
+            }
+        });
+    </script>
+</body>
+</html>
